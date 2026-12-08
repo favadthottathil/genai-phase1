@@ -26,11 +26,11 @@ Conn = Annotated[psycopg.Connection, Depends(get_conn)]
 def list_posts(
     conn: Conn,
     limit: int = Query(10, ge=1, le=50),
-    offset: int = Query(0,ge=0),
+    offset: int = Query(0, ge=0),
 ):
 
     return conn.execute(
-        "SELECT id, user_id, title, body FROM posts WHERE id = %s OFFSET %s",
+        "SELECT id, user_id, title, body FROM posts ORDER BY id LIMIT %s OFFSET %s",
         (limit, offset),
     ).fetchall()
 
