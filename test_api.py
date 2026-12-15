@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from api import app, get_conn
+from api import app, get_conn, get_current_user
 
 POSTS = [
     {"id": 1, "user_id": 1, "title": "first", "body": "b1"},
@@ -39,7 +39,7 @@ def fake_get_conn():
 
 @pytest.fixture
 def api_client():
-    app.dependency_overrides[get_conn] = fake_get_conn
+    app.dependency_overrides[get_current_user] = lambda: "test-user"
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -85,3 +85,8 @@ def test_user_with_no_posts(api_client):
     resp = api_client.get("/users/8/posts")
     assert resp.status_code == 200
     assert resp.json() == []
+
+def test_user_posts_requires_login():
+    app.dependency_overrides.clear()
+    resp = TestClient(app).get("/users/1/posts")
+    assert resp.status_code == 401    

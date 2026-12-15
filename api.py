@@ -1,6 +1,11 @@
+import os
+from datetime import datetime, timedelta, timezone
 from collections.abc import Iterator
 from typing import Annotated
 
+import jwt
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from pwdlib import PasswordHash
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Query
 from psycopg.rows import dict_row
@@ -21,6 +26,57 @@ def get_conn() -> Iterator[psycopg.Connection]:
         yield conn
 
 Conn = Annotated[psycopg.Connection, Depends(get_conn)]
+
+SECRET_KEY = os.environ.get("JWT_SECRET", "dev-only-change-me")
+ALGORITHM = "HS256"
+TOKEN_MINUTES = 30
+
+password_hash = PasswordHash.recommended()
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+
+def create_token(username: str) -> str:
+    expire = datetime.now(timezone.utc) + timedelta(minutes=TOKEN_MINUTES)
+    return jwt.encode({"sub": username, "exp": expire}, SECRET_KEY, algorithm=ALGORITHM)
+
+def get_current_user(token:Annotated[str, Depends(oauth2_scheme)]) -> str:
+    credentials_error = HTTPException(
+        status_code=401,
+        detail="Invalid or expired token",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+    except jwt.InvalidTokenError:
+        raise credentials_error
+    username = payload.get("sub")
+    if username is None:
+        raise credentials_error
+    return username
+
+CurrentUser = Annotated[str, Depends(get_current_user)]
+
+@app.post("/login", response_model=Token)
+def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], conn: Conn):
+    row = conn.execute(
+        "SELECT username, password_hash FROM accounts WHERE username = %s",
+        (form.username,),
+    ).fetchone()
+    if row is None or not password_hash.verify(form.password, row["password_hash"]):
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect username or password",
+            headers={"WWW-Authenticate":"Bearer"},
+        )
+    return {"access_token": create_token(row["username"]), "token_type": "bearer"}
+
+@app.get("/me")
+def me(user: CurrentUser):
+    return {"username": user}
+
 
 @app.get("/posts", response_model=list[PostOut])
 def list_posts(
@@ -46,8 +102,8 @@ def get_post(post_id: int, conn: Conn):
 
 
 @app.get("/users/{user_id}/posts", response_model=list[PostOut])
-def list_user_posts(user_id: int, conn: Conn):
+def list_user_posts(user_id: int, user: CurrentUser, conn: Conn):
     return conn.execute(
         "SELECT id, user_id, title, body FROM posts WHERE user_id = %s ORDER BY id",
         (user_id,),
-    ).fetchall()       
+    ).fetchall()
