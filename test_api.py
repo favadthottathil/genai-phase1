@@ -39,6 +39,7 @@ def fake_get_conn():
 
 @pytest.fixture
 def api_client():
+    app.dependency_overrides[get_conn] = fake_get_conn
     app.dependency_overrides[get_current_user] = lambda: "test-user"
     yield TestClient(app)
     app.dependency_overrides.clear()
