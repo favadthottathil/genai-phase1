@@ -1,7 +1,11 @@
 import os
+import asyncio
 from datetime import datetime, timedelta, timezone
 from collections.abc import Iterator
 from typing import Annotated
+from fastapi import BackgroundTasks
+from fastapi.responses import StreamingResponse
+
 
 import jwt
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
@@ -107,3 +111,24 @@ def list_user_posts(user_id: int, user: CurrentUser, conn: Conn):
         "SELECT id, user_id, title, body FROM posts WHERE user_id = %s ORDER BY id",
         (user_id,),
     ).fetchall()
+
+def log_view(post_id: int) -> None:
+    import time
+    time.sleep(2) # pretend this is slow work (analytics, email, etc.)
+    with open("views.log", "a") as f:
+        f.write(f"viewed post {post_id}\n")
+
+@app.post("/posts/{post_id}/view")
+def record_view(post_id: int, background: BackgroundTasks):
+    # TODO 1: schedule log_view for this post_id (hint: background.add_task(function, argument))
+    # TODO 2: return {"status": "queued"}
+    return {"status": "queued"}
+
+async def fake_llm(prompt: str):
+    for word in f"You asked: {prompt}. Here is a streamed answer,".split():
+        yield word + " "
+        await asyncio.sleep(0.3)
+
+@app.get("/stream")
+async def stream(q: str = "hello"):
+    return StreamingResponse(fake_llm(q), media_type="text/plain")                    
