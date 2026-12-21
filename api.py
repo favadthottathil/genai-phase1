@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from typing import Annotated
 from fastapi import BackgroundTasks
 from fastapi.responses import StreamingResponse
+import time
 
 
 import jwt
@@ -131,4 +132,4 @@ async def fake_llm(prompt: str):
 
 @app.get("/stream")
 async def stream(q: str = "hello"):
-    return StreamingResponse(fake_llm(q), media_type="text/plain")                    
+    return StreamingResponse(fake_llm(q), media_type="text/plain")

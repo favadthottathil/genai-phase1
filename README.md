@@ -29,3 +29,11 @@ python load_db.py       # needs Postgres: user postgres, password pw, database g
 - Tests caught a real bug in the retry path that manual runs never hit.
 - `gather(return_exceptions=True)` keeps good results when one request fails.
 - Pydantic enforces types at runtime; Python itself ignores type hints.
+
+
+## Week 2: FastAPI
+- Read endpoints: /posts, /posts/{id}, /users/{id}/posts (Postgres, psycopg)
+- JWT login (/login) with argon2 password hashing; /me and user posts are protected
+- Background task: POST /posts/{id}/view
+- Streaming: GET /stream (StreamingResponse)
+- Tests use dependency overrides, so no real database is needed
