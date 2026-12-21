@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import BackgroundTasks
 from fastapi.responses import StreamingResponse
 import time
+from llm import LLM, get_llm
 
 
 import jwt
@@ -133,3 +134,7 @@ async def fake_llm(prompt: str):
 @app.get("/stream")
 async def stream(q: str = "hello"):
     return StreamingResponse(fake_llm(q), media_type="text/plain")
+
+@app.get("/chat")
+async def chat(q: str, llm: Annotated[LLM, Depends(get_llm)], user: CurrentUser):
+    return StreamingResponse(llm.stream(q), media_type="text/plain") 

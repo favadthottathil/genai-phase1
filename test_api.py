@@ -1,5 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
+from llm import FakeLLM, get_llm
 
 from api import app, get_conn, get_current_user
 
@@ -90,4 +91,12 @@ def test_user_with_no_posts(api_client):
 def test_user_posts_requires_login():
     app.dependency_overrides.clear()
     resp = TestClient(app).get("/users/1/posts")
-    assert resp.status_code == 401    
+    assert resp.status_code == 401
+
+def test_chat_stream_and_requires_login(api_client):
+    app.dependency_overrides[get_llm] = lambda: FakeLLM(delay=0)
+    resp = api_client.get("/chat", params={"q": "hi"})
+    assert resp.status_code == 200
+    # TODO 2: assert the body text equals "Fake answer to: hi " (note the trailing space)
+    # TODO 3: write a second test that clears overrides, uses a fresh TestClient(app),
+    #         and expects 401 for /chat?q=hi
