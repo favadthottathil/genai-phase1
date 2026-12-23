@@ -116,7 +116,7 @@ def test_summarize_ok(api_client):
 
 class BadLLM:
     async def complete(self, messages):
-        return 
+        return "not json"
 
 def test_summarize_bad_model_output(api_client):
     app.dependency_overrides[get_llm] = lambda: BadLLM()
