@@ -97,6 +97,31 @@ def test_chat_stream_and_requires_login(api_client):
     app.dependency_overrides[get_llm] = lambda: FakeLLM(delay=0)
     resp = api_client.get("/chat", params={"q": "hi"})
     assert resp.status_code == 200
-    # TODO 2: assert the body text equals "Fake answer to: hi " (note the trailing space)
-    # TODO 3: write a second test that clears overrides, uses a fresh TestClient(app),
-    #         and expects 401 for /chat?q=hi
+    assert resp.text == "Fake answer to: hi "
+
+def test_chat_requires_login():
+    app.dependency_overrides.clear()
+    resp = TestClient(app).get("/chat", params={"q": "hi"})
+    assert resp.status_code == 401    
+
+def test_summarize_ok(api_client):
+    app.dependency_overrides[get_llm] = lambda: FakeLLM(delay=0)
+    resp = api_client.post("/summarize", json={"text": "hello world"})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["title"] == "hello world"
+    assert data["tags"] == ["fake", "demo"]
+    assert data["score"] == 0.9
+
+
+class BadLLM:
+    async def complete(self, messages):
+        return 
+
+def test_summarize_bad_model_output(api_client):
+    app.dependency_overrides[get_llm] = lambda: BadLLM()
+    resp = api_client.post("/summarize", json={"text": "hello world"})
+    assert resp.status_code == 502
+    assert resp.json()["detail"] == "Model returned invalid output"
+
+                  

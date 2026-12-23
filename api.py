@@ -15,7 +15,7 @@ from pwdlib import PasswordHash
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Query
 from psycopg.rows import dict_row
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, ValidationError
 
 DSN = "postgresql://postgres:pw@localhost:5432/genai"
 
@@ -138,3 +138,25 @@ async def stream(q: str = "hello"):
 @app.get("/chat")
 async def chat(q: str, llm: Annotated[LLM, Depends(get_llm)], user: CurrentUser):
     return StreamingResponse(llm.stream(q), media_type="text/plain") 
+
+
+class SummarizeIn(BaseModel):
+    text: str
+
+class Summary(BaseModel):
+    title: str
+    tags: list[str]
+    score: float = Field(ge=0, le=1)
+
+@app.post("/summarize", response_model=Summary)
+async def summarize(body: SummarizeIn, llm: Annotated[LLM,Depends(get_llm)], user: CurrentUser):
+    messages = [
+        {"role": "system", "content": "Reply ONLY with json: title, tags, score."},
+        {"role": "user", "content": body.text},
+    ]
+    raw = await llm.complete(messages)
+    try: 
+        summary = Summary.model_validate_json(raw)
+    except ValidationError:
+        raise HTTPException(status_code=502, detail="Model returned invalid output")
+    return summary         
