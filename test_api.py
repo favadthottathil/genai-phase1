@@ -124,4 +124,31 @@ def test_summarize_bad_model_output(api_client):
     assert resp.status_code == 502
     assert resp.json()["detail"] == "Model returned invalid output"
 
+
+class FlakyLLM:
+    """Returns bad output `failures` times, then good json."""
+    def __init__(self, failures):
+        self.failures = failures
+        self.calls = 0
+
+    async def complete(self, messages):
+        self.calls += 1
+        if self.calls <= self.failures:
+            return "not json"
+        return '{"title": "ok", "tags": [], "score": 0.5}'
+
+def test_summarize_retires_then_succeeds(api_client):
+    llm = FlakyLLM(failures=1)
+    app.dependency_overrides[get_llm] = lambda: llm
+    resp = api_client.post("/summarize", json={"text": "hello"})
+    assert resp.status_code == 200
+    assert llm.calls == 2
+
+def test_summarize_gives_up_after_max_attempts(api_client):
+    llm = FlakyLLM(failures=99)
+    app.dependency_overrides[get_llm] = lambda: llm
+    resp = api_client.post("/summarize", json={"text": "hello"})
+    assert resp.status_code == 502
+    assert llm.calls == 3      
+
                   

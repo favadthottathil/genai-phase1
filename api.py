@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import BackgroundTasks
 from fastapi.responses import StreamingResponse
 import time
-from llm import LLM, get_llm
+from llm import LLM, get_llm, complete_json
 
 
 import jwt
@@ -154,9 +154,7 @@ async def summarize(body: SummarizeIn, llm: Annotated[LLM,Depends(get_llm)], use
         {"role": "system", "content": "Reply ONLY with json: title, tags, score."},
         {"role": "user", "content": body.text},
     ]
-    raw = await llm.complete(messages)
     try: 
-        summary = Summary.model_validate_json(raw)
+        return await complete_json(llm, messages, Summary)
     except ValidationError:
         raise HTTPException(status_code=502, detail="Model returned invalid output")
-    return summary         

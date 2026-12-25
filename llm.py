@@ -2,6 +2,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from typing import Protocol
 import json
+from pydantic import BaseModel, ValidationError
 
 class LLM(Protocol):
     def stream(self, prompt:str) -> AsyncIterator[str]: ...
@@ -25,4 +26,17 @@ class FakeLLM:
 
 
 def get_llm() -> LLM:
-    return FakeLLM()                
+    return FakeLLM()
+
+async def complete_json(llm: LLM, messages: list[dict], schema: type[BaseModel], max_attempt: int = 3):
+    messages = list(messages)
+    for attempt in range(max_attempt):
+        raw = await llm.complete(messages)
+        try:
+            return schema.model_validate_json(raw)
+        except ValidationError as exc:
+            if attempt == max_attempt - 1:
+                raise
+            messages.append({"role": "assistant", "content": raw})
+            messages.append({"role": "user", "content": f"invalid: {exc}. Replay with ONLY corrected JSON."})          
+    raise RuntimeError("unreachable")                 
